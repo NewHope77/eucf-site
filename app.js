@@ -1,6 +1,7 @@
 /* EUCF 2026 — інтерактив лендінгу */
 (function () {
   'use strict';
+  var SCRIPT_URL = document.currentScript ? document.currentScript.src : location.href;
 
   /* Посилання, які надає оргкомітет. Порожнє значення = кнопка веде до блоку контактів. */
   var LINKS = {
@@ -204,4 +205,167 @@
       inp.addEventListener('input', function () { var f = inp.closest('.field'); if (f && inp.checkValidity()) f.classList.remove('invalid'); });
     });
   }
+  /* ---------- venue map: карта корпусів Європарламенту (2.12) ---------- */
+  (function () {
+    var root = $('#venue-map');
+    if (!root) return;
+    var svg = $('.vm__svg', root);
+    var chips = $$('.vm__chip', root);
+    var panels = $$('.vm__panel', root);
+    var keys = $$('.vm-key, .vm-tag', svg);
+    var routes = $$('.vm-route', svg);
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var full = svg.getAttribute('data-full').split(' ').map(Number);
+    var vb = svg.getAttribute('viewBox').split(' ').map(Number);
+    var target = vb.slice();
+    var raf = 0;
+    var api3d = null, mode = '3d', current = 'acc';
+    function state() {
+      var chip = chips.filter(function (c) { return c.getAttribute('data-ev') === current; })[0];
+      return { ev: current, bld: chip.getAttribute('data-bld'), route: chip.getAttribute('data-route'), focus: chip.getAttribute('data-f'), mark: chip.getAttribute('data-mark') };
+    }
+
+    /* рамку доводимо до пропорції екрана й тримаємо в межах карти — без порожніх смуг */
+    function fit(b) {
+      var ar = (svg.clientWidth || 1) / (svg.clientHeight || 1);
+      var x = b[0], y = b[1], w = b[2], h = b[3];
+      if (w / h < ar) { x -= (h * ar - w) / 2; w = h * ar; } else { y -= (w / ar - h) / 2; h = w / ar; }
+      if (w > full[0]) { h *= full[0] / w; w = full[0]; y = b[1] + (b[3] - h) / 2; }
+      if (h > full[1]) { w *= full[1] / h; h = full[1]; x = b[0] + (b[2] - w) / 2; }
+      x = Math.min(Math.max(x, 0), full[0] - w);
+      y = Math.min(Math.max(y, 0), full[1] - h);
+      return [x, y, w, h];
+    }
+    root.classList.add('is-js');
+
+    function setZ() {
+      var w = svg.clientWidth || 1, h = svg.clientHeight || 1;
+      var z = Math.max(vb[2] / w, vb[3] / h);
+      svg.style.setProperty('--z', z.toFixed(3));
+      svg.classList.toggle('is-far', z > 1.7); /* дрібна карта — лишаємо головні підписи */
+    }
+    function apply(box) {
+      vb = box;
+      svg.setAttribute('viewBox', box.map(function (v) { return v.toFixed(1); }).join(' '));
+      setZ();
+    }
+    function zoomTo(raw) {
+      target = raw;
+      var box = fit(raw);
+      cancelAnimationFrame(raf);
+      if (reduce) { apply(box); return; }
+      var from = vb.slice(), t0 = performance.now(), dur = 750;
+      (function step(now) {
+        var k = Math.min(1, (now - t0) / dur);
+        var e = 1 - Math.pow(1 - k, 4);
+        apply(from.map(function (v, i) { return v + (box[i] - v) * e; }));
+        if (k < 1) raf = requestAnimationFrame(step);
+      })(t0);
+    }
+    function select(id, fromChip) {
+      var chip = chips.filter(function (c) { return c.getAttribute('data-ev') === id; })[0];
+      if (!chip) return;
+      var bld = chip.getAttribute('data-bld');
+      chips.forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+      panels.forEach(function (p) { p.hidden = p.getAttribute('data-ev') !== id; });
+      keys.forEach(function (k) { k.classList.toggle('is-on', k.getAttribute('data-bld') === bld); });
+      routes.forEach(function (r) {
+        r.classList.toggle('is-on', id !== 'acc' && r.getAttribute('data-route') === chip.getAttribute('data-route'));
+      });
+      zoomTo(chip.getAttribute('data-focus').split(' ').map(Number));
+      current = id;
+      if (api3d && mode === '3d') api3d.select(state());
+      if (fromChip) {
+        var bar = chip.parentNode;
+        bar.scrollTo({ left: chip.offsetLeft - (bar.clientWidth - chip.offsetWidth) / 2, behavior: reduce ? 'auto' : 'smooth' });
+      }
+    }
+    chips.forEach(function (c) {
+      c.addEventListener('click', function () { select(c.getAttribute('data-ev'), true); });
+    });
+    /* тап по корпусу — його наступна подія (по колу) */
+    function pick(bld) {
+      var own = chips.filter(function (c) { return c.getAttribute('data-bld') === bld && c.getAttribute('data-ev') !== 'acc'; });
+      if (!own.length) return;
+      var cur = own.map(function (c) { return c.getAttribute('aria-pressed'); }).indexOf('true');
+      select(own[(cur + 1) % own.length].getAttribute('data-ev'), true);
+    }
+    keys.forEach(function (k) {
+      k.addEventListener('click', function () { pick(k.getAttribute('data-bld')); });
+    });
+    $('.vm__all', root).addEventListener('click', function () {
+      if (api3d && mode === '3d') api3d.fly('all');
+      else zoomTo(this.getAttribute('data-focus').split(' ').map(Number));
+    });
+    window.addEventListener('resize', function () { cancelAnimationFrame(raf); apply(fit(target)); });
+    select('acc', false);
+
+    /* ---- 3D: three.js вантажиться, лише коли карта близько; без WebGL лишається 2D ---- */
+    var stage = $('.vm__stage', root);
+    var hint = $('.vm__hint', root);
+    var hintTimer = 0;
+    function hintOff() { if (hint) hint.classList.toggle('is-on', false); }
+    function showHint(text, ms) {
+      if (!hint) return;
+      hint.textContent = text;
+      hint.classList.toggle('is-on', true);
+      clearTimeout(hintTimer);
+      hintTimer = setTimeout(hintOff, ms || 3200);
+    }
+    function load3d() {
+      if (load3d.started || !window.WebGLRenderingContext) return;
+      load3d.started = true;
+      stage.classList.toggle('is-loading', true);
+      import(new URL('venue3d.js?v=7', SCRIPT_URL).href).then(function (m) {
+        return m.init(root, {
+          onPick: pick,
+          onInteract: hintOff,
+          onWheelHint: function () { showHint(hint.getAttribute('data-wheel'), 2200); }
+        });
+      }).then(function (api) {
+        stage.classList.toggle('is-loading', false);
+        if (!api) return;
+        api3d = api;
+        root.vm3d = api; /* для перевірок */
+        stage.classList.toggle('has-3d', true);
+        var st = state(); st.initial = true;
+        api3d.select(st);
+        var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        setTimeout(function () { showHint(hint.getAttribute(coarse ? 'data-touch' : 'data-mouse'), 4200); }, 2400);
+      }).catch(function (e) {
+        stage.classList.toggle('is-loading', false);
+        if (window.console) console.warn('EUCF: 3D-карта недоступна, лишаю 2D', e);
+      });
+    }
+    /* «+ −» у 2D: масштаб навколо центру кадру (межі тримає fit) */
+    function zoom2d(k) {
+      var b = target, cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2;
+      var w = Math.min(full[0], Math.max(140, b[2] * k)), h = b[3] * (w / b[2]);
+      zoomTo([cx - w / 2, cy - h / 2, w, h]);
+    }
+    $$('[data-act]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var act = b.getAttribute('data-act');
+        var in3d = api3d && mode === '3d';
+        if (act === 'in') { if (in3d) api3d.zoom(0.72); else zoom2d(0.72); }
+        else if (act === 'out') { if (in3d) api3d.zoom(1.38); else zoom2d(1.38); }
+        else if (!api3d) return;
+        else if (act === 'left') api3d.turn(-45);
+        else if (act === 'right') api3d.turn(45);
+        else if (act === 'mode') {
+          mode = mode === '3d' ? '2d' : '3d';
+          api3d.setMode(mode);
+          b.textContent = b.getAttribute(mode === '3d' ? 'data-l2' : 'data-l3');
+          stage.classList.toggle('is-2d', mode === '2d');
+          if (mode === '3d') api3d.select(state()); else select(current, false);
+        }
+      });
+    });
+    if ('IntersectionObserver' in window) {
+      var io3 = new IntersectionObserver(function (es) {
+        if (es[0].isIntersecting) { load3d(); io3.disconnect(); }
+      }, { rootMargin: '700px 0px' });
+      io3.observe(root);
+    } else load3d();
+  })();
 })();
