@@ -430,6 +430,7 @@ export async function init(root, opts) {
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
     labels.forEach(l => { l.w = 0; }); // розмір шрифту міг змінитися (інша ширина екрана)
+    ctrlRects = null;
   });
   ro.observe(stage);
 
@@ -439,6 +440,7 @@ export async function init(root, opts) {
   io.observe(stage);
   const v = new THREE.Vector3();
   let frame = 0, last = performance.now();
+  let ctrlRects = null; // місця кнопок; скидається при зміні розміру й режиму
   controls.autoRotateSpeed = 0.55;
   function loop() {
     cancelAnimationFrame(raf);
@@ -471,7 +473,12 @@ export async function init(root, opts) {
     renderer.render(scene, camera);
     /* підписи: важливіші — першими; той, що наліз на вже поставлений, ховаємо */
     const dist = camera.position.distanceTo(controls.target);
-    const placed = [];
+    if (!ctrlRects) { // кнопки поверх карти: підпис під ними не показуємо
+      const s = stage.getBoundingClientRect();
+      ctrlRects = [...stage.querySelectorAll('.vm__all, .vm__north, .vm__zoom, .vm__ctrl')].map(el => el.getBoundingClientRect())
+        .filter(r => r.width).map(r => [r.left - s.left, r.top - s.top, r.right - s.left, r.bottom - s.top]);
+    }
+    const placed = ctrlRects.slice();
     for (const l of ordered) {
       v.copy(l.v).project(camera);
       const x = ((v.x + 1) / 2) * W, y = ((1 - v.y) / 2) * H;
@@ -511,6 +518,7 @@ export async function init(root, opts) {
     setMode(m) {
       on3d = m === '3d';
       stage.classList.toggle('is-3d', on3d);
+      ctrlRects = null; // у 3D видно кнопки повороту — переміряти
       if (on3d) loop(); else cancelAnimationFrame(raf);
     },
   };

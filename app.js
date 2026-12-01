@@ -316,7 +316,7 @@
       if (load3d.started || !window.WebGLRenderingContext) return;
       load3d.started = true;
       stage.classList.toggle('is-loading', true);
-      import(new URL('venue3d.js?v=7', SCRIPT_URL).href).then(function (m) {
+      import(new URL('venue3d.js?v=8', SCRIPT_URL).href).then(function (m) {
         return m.init(root, {
           onPick: pick,
           onInteract: hintOff,

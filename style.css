@@ -627,7 +627,7 @@ a.contact-card:hover { border-color: var(--accent); transform: translateY(-3px);
 .vm__svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; --z: 1.1; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .vm__all, .vm__north { position: absolute; top: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 11px; background: rgba(8, 12, 51, .78); border: 1px solid rgba(255, 255, 255, .18); color: #fff; font: inherit; font-size: 13px; font-weight: 700; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .vm__all { left: 12px; cursor: pointer; transition: background .3s, border-color .3s; }
-.vm__all:hover { border-color: rgba(244, 214, 60, .6); }
+@media (hover: hover) { .vm__all:hover { border-color: rgba(244, 214, 60, .6); } }
 .vm__all::before { content: ""; width: 14px; height: 14px; border: 2px solid currentColor; border-radius: 3px; box-sizing: border-box; opacity: .8; }
 .vm__north { right: 12px; padding: 6px 9px; gap: 4px; }
 .vm__north svg { width: 14px; height: 14px; fill: var(--accent-2); }
@@ -743,14 +743,14 @@ a.contact-card:hover { border-color: var(--accent); transform: translateY(-3px);
 .vm.is-js .vm__zoom { display: flex; }
 .vm__zoom button { width: 46px; height: 46px; display: grid; place-content: center; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; transition: background .25s, color .25s; }
 .vm__zoom button + button { border-top: 1px solid rgba(255, 255, 255, .18); }
-.vm__zoom button:hover { background: rgba(244, 214, 60, .16); color: #f4d63c; }
+@media (hover: hover) { .vm__zoom button:hover { background: rgba(244, 214, 60, .16); color: #f4d63c; } }
 .vm__zoom button:active { background: rgba(244, 214, 60, .3); }
 .vm__zoom svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
 .vm__ctrl { position: absolute; left: 12px; bottom: 12px; display: none; gap: 6px; }
 .vm__stage.has-3d .vm__ctrl { display: flex; }
 .vm__stage:not(.is-3d) .vm__ctrl [data-act="left"], .vm__stage:not(.is-3d) .vm__ctrl [data-act="right"] { display: none; }
 .vm__ctrl button { width: 44px; height: 44px; display: grid; place-content: center; padding: 0; border-radius: 12px; background: rgba(8, 12, 51, .8); border: 1px solid rgba(255, 255, 255, .2); color: #fff; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); transition: border-color .3s, background .3s; }
-.vm__ctrl button:hover { border-color: rgba(244, 214, 60, .7); }
+@media (hover: hover) { .vm__ctrl button:hover { border-color: rgba(244, 214, 60, .7); } }
 .vm__ctrl svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .vm__ctrl .vm__mode { background: var(--grad); color: var(--accent-ink); border-color: transparent; }
 .vm__hint { position: absolute; left: 50%; top: 58px; translate: -50% -8px; max-width: calc(100% - 40px); padding: 8px 13px; border-radius: 11px; background: rgba(8, 12, 51, .86); border: 1px solid rgba(255, 255, 255, .16); color: #fff; font-size: 13px; font-weight: 700; text-align: center; line-height: 1.35; opacity: 0; pointer-events: none; transition: opacity .4s, translate .4s var(--ease); }
